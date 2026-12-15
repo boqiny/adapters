@@ -143,8 +143,8 @@ The first run downloads `test/open_end_qa_set.jsonl` (~48 MB) from HuggingFace a
 
 The same Claude Code agent runs on both sides over the same raw `trajectory.jsonl` and answers by running shell tools across many turns. Both sides are graded by the same LLM judge.
 
-- **Agent**: `claude-code@2.1.330` with `anthropic/claude-haiku-5-5`. On the Harbor side it is the standard Harbor `claude-code` agent (no custom Python). On the upstream side it is AMA-Bench's `claude_code` method ([`src/agent_harness.py`](https://github.com/AMA-Bench/AMA-Bench/blob/d2d57150fb0dbb8b4697e9cbe9ea05b6b47b83a4/src/agent_harness.py), [`src/method/agent_method.py`](https://github.com/AMA-Bench/AMA-Bench/blob/d2d57150fb0dbb8b4697e9cbe9ea05b6b47b83a4/src/method/agent_method.py), selected with `--method claude_code`) at commit `d2d5715`.
-- **Judge**: `claude-haiku-4-5` on both sides, called through Anthropic's OpenAI-compatible endpoint at temperature 0 with `max_tokens=2048`.
+- **Agent**: `claude-code@2.1.330` with `anthropic/claude-haiku-5-5` (Anthropic publishes no dated ID for it; the ID itself is a pinned snapshot). On the Harbor side it is the standard Harbor `claude-code` agent (no custom Python). On the upstream side it is AMA-Bench's `claude_code` method ([`src/agent_harness.py`](https://github.com/AMA-Bench/AMA-Bench/blob/d2d57150fb0dbb8b4697e9cbe9ea05b6b47b83a4/src/agent_harness.py), [`src/method/agent_method.py`](https://github.com/AMA-Bench/AMA-Bench/blob/d2d57150fb0dbb8b4697e9cbe9ea05b6b47b83a4/src/method/agent_method.py), selected with `--method claude_code`) at commit `d2d5715`.
+- **Judge**: `claude-haiku-4-5` (alias of `claude-haiku-4-5-20251001`) on both sides, called through Anthropic's OpenAI-compatible endpoint at temperature 0 with `max_tokens=2048`.
 - **Harbor**: 0.27.0, separate verifier, Docker environment.
 - **Agent timeout**: 1800 s per episode on both sides.
 - **Subsets**: two are reported, 3 runs per side each.
