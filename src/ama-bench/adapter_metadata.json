@@ -8,7 +8,7 @@
       {
         "split": "test",
         "size": 208,
-        "harness": "llm",
+        "harness": "agent",
         "supported_agents": [
           "claude-code@2.1.330",
           "codex"

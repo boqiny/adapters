@@ -8,5 +8,9 @@ environment:
   delete: true
 agents:
   - name: oracle
+# Uncomment to run with other agents:
+# agents:
+#   - name: claude-code
+#     model_name: anthropic/claude-haiku-5-5
 datasets:
   - path: datasets/ama-bench

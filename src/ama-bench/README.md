@@ -127,6 +127,7 @@ uv sync
 uv run ama-bench                              # writes to ../../datasets/ama-bench
 uv run ama-bench --output-dir /tmp/ama --limit 1 --overwrite   # quick smoke test
 uv run ama-bench --task-ids 0 1 2             # generate specific episodes
+uv run ama-bench --split parity               # only the 37 parity episodes
 ```
 
 Available flags:
@@ -134,6 +135,7 @@ Available flags:
 - `--output-dir` — Output directory (defaults to `datasets/ama-bench` at the repo root)
 - `--limit` — Generate only the first N tasks
 - `--overwrite` — Overwrite existing task directories
+- `--split` — `full` (default) or `parity` (the union of the two parity subsets, 37 tasks)
 - `--task-ids` — Generate only specific episode ids (either bare `0` or `ama-bench-0` form)
 - `--cache-dir` — Override the HuggingFace download cache (defaults to `src/ama_bench/.cache/`)
 
@@ -170,7 +172,7 @@ Mean judge score by question type, pooled over the 3 runs (Harbor / original):
 | alfworld-10 | 0.283 / 0.350 | 0.722 / 0.711 | 0.547 / 0.567 | 0.450 / 0.500 |
 | random-30 | 0.572 / 0.546 | 0.697 / 0.682 | 0.649 / 0.674 | 0.567 / 0.561 |
 
-All 120 Harbor trials and all 120 upstream episodes completed on the first attempt: no agent errors, no timeouts, no retries, no missing or empty answer files, and no judge failures. Only `mean_judge_score` is reported because upstream's `src/run.py` does not compute token-level F1; Harbor logs F1 in `grading_details.json` for inspection only.
+All 120 Harbor trials completed on the first attempt: no agent errors, no timeouts, no retries, no missing or empty answer files, and no judge failures. All 120 upstream episodes returned answers for every question; upstream does not record attempt counts. Only `mean_judge_score` is reported because upstream's `src/run.py` does not compute token-level F1; Harbor logs F1 in `grading_details.json` for inspection only.
 
 ### Reproduction
 
@@ -250,6 +252,8 @@ In the outage case Harbor counts the trial as errored (`RewardFileNotFoundError`
 ## Notes & Caveats
 
 - **What the parity covers.** Both sides run a tool-using agent over the raw `{turn_idx, action, observation}` JSONL. This certifies the agent harness, not upstream's single-shot `longcontext` method, which inlines a truncated trajectory into one prompt.
+- **Judge model.** The default judge (`gpt-5-mini`), the parity judge (`claude-haiku-4-5`) and the paper's judge (`Qwen3-32B`) are different models. Scores are only comparable under the same judge.
+- **Public answers.** The source dataset on HuggingFace is public and includes the gold answers, and the agent container has network access, so an agent could look them up. None of the 120 Harbor parity trajectories accessed the web.
 - **Judge cost.** Each task makes up to 12 sequential judge calls. With concurrent trials (`n_concurrent_trials` in the YAML) this can saturate a small endpoint.
 - **Judge failures are verifier errors, not scores.** If a judge call fails after the SDK's 3 retries, or the judge returns no yes/no decision, `llm_judge.py` raises and writes no reward, so Harbor reports a verifier error for that trial. A missing `answers.txt` is an agent outcome and scores 0.
 - **Grading differences from upstream** (pinned at [`d2d5715`](https://github.com/AMA-Bench/AMA-Bench/tree/d2d57150fb0dbb8b4697e9cbe9ea05b6b47b83a4)). The judge prompt, yes/no parsing, temperature 0 and `max_tokens=2048` match upstream `utils/evaluation_metrics.py`. The differences are:
@@ -260,7 +264,7 @@ In the outage case Harbor counts the trial as errored (`RewardFileNotFoundError`
   - Retries: Harbor relies on the OpenAI SDK's `max_retries=3`. Upstream wraps an SDK client with default retries in an outer loop of up to three attempts.
   - Missing `Answer[i]` marker: Harbor grades an empty answer for that question. Upstream grades the whole raw response for it.
   - Measured effect: the 240 agent answers from alfworld run 1 (both sides) and the 120 gold answers were replayed through the upstream grader at the pin and through this grader, sharing one `claude-haiku-4-5` judge with replies cached by prompt. Parsed answers and scores were identical on all 360. Results are in `grader_replay/` in the parity bundle.
-- **Agent differences in the parity runs.** Harbor installs Claude Code inside the task container and gives each task a single attempt; a run that writes no `answers.txt` scores 0. Upstream runs `claude -p` on the host in a temporary directory, retries up to 3 times on a timeout or a missing `answers.txt`, and falls back to the agent's final message if the file is missing. Neither the retry nor the fallback was triggered in these runs. The instruction wording differs slightly: Harbor points at `/app/trajectory.jsonl` and `/workspace/answers.txt` and lists `head/tail/grep/python`; upstream uses the current directory and also lists `jq`. The task default agent timeout is 7200 s; the parity configs override it to 1800 s to match upstream.
+- **Agent differences in the parity runs.** Harbor installs Claude Code inside the task container and gives each task a single attempt; a run that writes no `answers.txt` scores 0. Upstream runs `claude -p` on the host in a temporary directory, retries up to 3 times on a timeout or a missing `answers.txt`, and falls back to the agent's final message if the file is missing. Upstream does not record whether a retry or the fallback was used. The instruction wording differs slightly: Harbor points at `/app/trajectory.jsonl` and `/workspace/answers.txt` and lists `head/tail/grep/python`; upstream uses the current directory and also lists `jq`. The task default agent timeout is 7200 s; the parity configs override it to 1800 s to match upstream.
 - **Pins.** Upstream code: commit `d2d5715`. Dataset: `AMA-bench/AMA-bench` revision `a577737` (pinned in `adapter.py` with a SHA-256 check). Harbor: 0.27.0.
 - **Verifier isolation.** Grading runs in a separate container, so nothing the agent does to its own Python environment or filesystem can reach the judge. Predicted answers are still inlined into the judge prompt, as upstream does, so a judge prompt injection through the answer text remains possible. If Harbor fails to transfer `answers.txt` to the verifier, the trial is graded as if the agent wrote nothing.
 

@@ -1,7 +1,7 @@
 jobs_dir: jobs
 timeout_multiplier: 1.0
-n_concurrent_trials: 2
-quiet: false
+n_concurrent_trials: 3
+quiet: true
 
 environment:
   type: docker
