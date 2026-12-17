@@ -251,7 +251,7 @@ OpenAI has retired `gpt-5-mini`, the earlier default judge, so the default is no
 | alfworld-10 | 0.533 / 0.550 / 0.508 | 0.504 / 0.517 / 0.487 | 0.531 ± 0.012 | 0.503 ± 0.008 |
 | random-30 | 0.637 / 0.611 / 0.610 | 0.632 / 0.637 / 0.642 | 0.619 ± 0.009 | 0.637 ± 0.003 |
 
-The ranges overlap on both subsets. Per-QA scores of both passes and the script are in `default_judge_regrade/` in the parity bundle.
+The ranges overlap on both subsets. Per-QA scores of both passes and the script are under `default_judge_regrade` in `grader_replay/grader_replay.json` in the parity bundle.
 
 ### Links
 
