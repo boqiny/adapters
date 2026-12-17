@@ -11,7 +11,7 @@
         "harness": "agent",
         "supported_agents": [
           "claude-code@2.1.330",
-          "codex"
+          "codex@0.137.0"
         ],
         "adaptable": true,
         "notes": "AMA-Bench open-end QA: 208 episodes, each with one long agent trajectory and 12 memory QA pairs (types A=Recall, B=Causal, C=State Update, D=Abstraction). Primary metric is LLM-as-judge accuracy (Qwen3-32B at temperature 0). Harbor additionally logs token-level F1 per QA for inspection; it is not part of the reward."

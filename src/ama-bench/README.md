@@ -50,7 +50,7 @@ The upstream evaluator scores each predicted answer with an LLM-as-judge (Qwen3-
 - Reward written to `/logs/verifier/reward.txt` is the mean LLM-judge score across the 12 QAs (the paper's primary metric). Per-QA F1 is logged alongside the judge score in `/logs/verifier/grading_details.json` for analysis, but the reward itself is judge-only. A reward is written only after all 12 QAs are graded: if a judge call fails, no reward file is produced and Harbor records a verifier error for the trial instead of a score of 0.
 - An exact-match short-circuit fires before the judge call: if the predicted answer equals the gold answer after `.strip()`, the QA scores 1.0 without calling the judge. It handles a small number of upstream gold answers that are internally inconsistent enough to confuse the judge. Because the oracle writes the gold answers verbatim, the oracle run exercises file plumbing only, not the judge.
 - Separate verifier: grading runs in its own container built from `tests/Dockerfile`, not in the agent's workspace. The judge code, the `openai` dependency and `ground_truth.json` exist only in that image. `/workspace/answers.txt` is the single declared artifact carried over from the agent container, so saved trials can be regraded with `harbor job regrade` without rerunning the agent.
-- Judge endpoint is configurable via `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `MODEL_NAME` — defaults to OpenAI + `gpt-5-mini`, but works with self-hosted vLLM, DashScope, OpenRouter, or any OpenAI-compatible endpoint.
+- Judge endpoint is configurable via `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `MODEL_NAME` — defaults to OpenAI + `gpt-5.4-mini`, but works with self-hosted vLLM, DashScope, OpenRouter, or any OpenAI-compatible endpoint.
 
 ## Generated Task Structure
 
@@ -98,13 +98,13 @@ harbor run -p datasets/ama-bench -a claude-code -m "anthropic/claude-opus-4-8"
 harbor job resume -p /path/to/jobs/directory
 ```
 
-The verifier defaults to OpenAI + `gpt-5-mini`:
+The verifier defaults to OpenAI + `gpt-5.4-mini`:
 
 ```bash
 export OPENAI_API_KEY="<your key>"
 # Optional: override the endpoint / model
 export OPENAI_BASE_URL="https://<your-endpoint>/v1"
-export MODEL_NAME="gpt-5-mini"                              # task.toml default
+export MODEL_NAME="gpt-5.4-mini"                            # task.toml default
 ```
 
 To reproduce the paper-faithful Qwen3-32B judge instead, point `OPENAI_BASE_URL` at a Qwen endpoint and set `MODEL_NAME=Qwen/Qwen3-32B`.
@@ -242,6 +242,17 @@ On Harbor 0.27.0 with the separate verifier, the oracle solution passes all 208 
 
 In the outage case Harbor counts the trial as errored (`RewardFileNotFoundError`), not as a score of 0. The trial results for all five cases are in `oracle/summary.json` (under `judge_path_checks`) in the parity bundle.
 
+### Default judge check
+
+OpenAI has retired `gpt-5-mini`, the earlier default judge, so the default is now `gpt-5.4-mini` (Responses API, reasoning effort `none`). To check it, the saved parity answers of both sides (3 runs per side on both subsets, 2,880 QAs) were regraded with it through this adapter's `llm_judge.py`, without rerunning the agents. The judge is not deterministic: two full passes disagreed on 262 of the 2,880 QAs, and in the first pass alone the random-30 ranges missed overlapping by 0.003. The table uses the mean of the two passes:
+
+| Subset | Original runs | Harbor runs | Original | Harbor |
+|---|---|---|---|---|
+| alfworld-10 | 0.533 / 0.550 / 0.508 | 0.504 / 0.517 / 0.487 | 0.531 ± 0.012 | 0.503 ± 0.008 |
+| random-30 | 0.637 / 0.611 / 0.610 | 0.632 / 0.637 / 0.642 | 0.619 ± 0.009 | 0.637 ± 0.003 |
+
+The ranges overlap on both subsets. Per-QA scores of both passes and the script are in `default_judge_regrade/` in the parity bundle.
+
 ### Links
 
 - Adapter PR: <https://github.com/harbor-framework/adapters/pull/27> (migrated from <https://github.com/harbor-framework/harbor/pull/1642>)
@@ -252,7 +263,7 @@ In the outage case Harbor counts the trial as errored (`RewardFileNotFoundError`
 ## Notes & Caveats
 
 - **What the parity covers.** Both sides run a tool-using agent over the raw `{turn_idx, action, observation}` JSONL. This certifies the agent harness, not upstream's single-shot `longcontext` method, which inlines a truncated trajectory into one prompt.
-- **Judge model.** The default judge (`gpt-5-mini`), the parity judge (`claude-haiku-4-5`) and the paper's judge (`Qwen3-32B`) are different models. Scores are only comparable under the same judge.
+- **Judge model.** The default judge (`gpt-5.4-mini`), the parity judge (`claude-haiku-4-5`) and the paper's judge (`Qwen3-32B`) are different models. Scores are only comparable under the same judge. The default judge was checked on the parity answers (see [Default judge check](#default-judge-check)).
 - **Public answers.** The source dataset on HuggingFace is public and includes the gold answers, and the agent container has network access, so an agent could look them up. None of the 120 Harbor parity trajectories accessed the web.
 - **Judge cost.** Each task makes up to 12 sequential judge calls. With concurrent trials (`n_concurrent_trials` in the YAML) this can saturate a small endpoint.
 - **Judge failures are verifier errors, not scores.** If a judge call fails after the SDK's 3 retries, or the judge returns no yes/no decision, `llm_judge.py` raises and writes no reward, so Harbor reports a verifier error for that trial. A missing `answers.txt` is an agent outcome and scores 0.
@@ -279,7 +290,7 @@ Runtime requirements:
 
 - Docker installed and running.
 - Harbor installed and working (see main repository README).
-- For the verifier: an OpenAI-compatible endpoint (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL`). The judge model is set via `MODEL_NAME` and defaults to `gpt-5-mini`.
+- For the verifier: an OpenAI-compatible endpoint (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL`). The judge model is set via `MODEL_NAME` and defaults to `gpt-5.4-mini`.
 - HuggingFace download is unauthenticated; if you are behind a proxy, set `HF_ENDPOINT` / `HF_HUB_OFFLINE` as needed.
 
 ## Troubleshooting
